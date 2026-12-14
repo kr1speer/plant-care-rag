@@ -1,4 +1,4 @@
-"""Russian tokenization for BM25: normalization, stop words and stemming."""
+"""Russian tokenization for BM25: normalization, stop words, roots and stemming."""
 
 import re
 
@@ -22,6 +22,49 @@ STOPWORDS = frozenset(
     """.split()
 )
 
+# Word beginnings that the Snowball stemmer splits into different stems.
+# Only words of the same root are joined; synonyms stay separate.
+ROOTS = {
+    "полив": "полив",
+    "пересад": "пересад",
+    "пересаж": "пересад",
+    "подкорм": "подкорм",
+    "подкарм": "подкорм",
+    "удобр": "удобр",
+    "опрыск": "опрыск",
+    "желт": "желт",
+    "пожелт": "желт",
+    "гни": "гни",
+    "загни": "гни",
+    "подгни": "гни",
+    "размнож": "размнож",
+    "освещ": "освещ",
+    "токси": "токси",
+    "черенк": "черенк",
+    "черенок": "черенк",
+    "обрез": "обрез",
+    "пересуш": "пересуш",
+    "пересых": "пересуш",
+    "просуш": "просуш",
+    "просых": "просуш",
+    "укорен": "укорен",
+}
+
+
+def find_root(word: str) -> str | None:
+    """Find the common root of a plant care word.
+
+    Args:
+        word: Normalized word.
+
+    Returns:
+        Root from ``ROOTS`` whose key starts the word, or None.
+    """
+    for beginning, root in ROOTS.items():
+        if word.startswith(beginning):
+            return root
+    return None
+
 
 def normalize(text: str) -> str:
     """Lowercase text, replace ё with е and drop stress marks.
@@ -42,7 +85,8 @@ def tokenize(
 
     Args:
         text: Question or fragment text.
-        stem: Apply the Russian Snowball stemmer to each word.
+        stem: Replace each word with its root from ``ROOTS`` or, if there is none,
+            with its Russian Snowball stem.
         remove_stopwords: Drop words from ``STOPWORDS`` before stemming.
 
     Returns:
@@ -52,5 +96,6 @@ def tokenize(
     if remove_stopwords:
         words = [word for word in words if word not in STOPWORDS]
     if stem:
-        words = snowballstemmer.stemmer("russian").stemWords(words)
+        stemmer = snowballstemmer.stemmer("russian")
+        words = [find_root(word) or stemmer.stemWord(word) for word in words]
     return words

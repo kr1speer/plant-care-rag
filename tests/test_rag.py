@@ -22,7 +22,7 @@ LECTURE_DOCS = {
     "C": "Возврат билета через кассу",
 }
 LECTURE_QUESTION = "Как происходит возврат оплаты?"
-RESULT_KEYS = {"doc_id", "title", "section", "fragment", "url", "score"}
+RESULT_KEYS = {"doc_id", "title", "section", "fragment", "url", "score", "fragments"}
 
 
 def make_fragment(doc_id: str, text: str, section: str = "Раздел") -> Fragment:
@@ -75,6 +75,26 @@ class TokenizeTests(SimpleTestCase):
         self.assertEqual(tokenize("листья"), tokenize("листьев"))
         self.assertEqual(tokenize("клещ"), tokenize("клеща"))
         self.assertEqual(tokenize("удобрения"), tokenize("удобрение"))
+
+    def test_same_root_words_share_one_token(self):
+        """Related nouns and verbs that Snowball splits are joined."""
+        groups = {
+            "полив": "полив полива поливать поливают поливке",
+            "пересад": "пересадка пересадку пересаживать",
+            "подкорм": "подкормка подкормок подкармливать",
+            "желт": "желтеют пожелтение жёлтые",
+            "гни": "гниют загнили загнивание подгниваний",
+            "черенк": "черенок черенками черенковать",
+        }
+        for root, words in groups.items():
+            with self.subTest(root):
+                self.assertEqual(set(tokenize(words)), {root})
+
+    def test_roots_match_only_word_beginning(self):
+        """Unrelated words and disabled stemming are not affected."""
+        self.assertNotIn("гни", tokenize("магний огниво"))
+        self.assertNotEqual(tokenize("ядовитый"), tokenize("токсичный"))
+        self.assertEqual(tokenize("поливать", stem=False), ["поливать"])
 
 
 class FragmentTests(SimpleTestCase):
@@ -242,6 +262,31 @@ class RetrieverTests(SimpleTestCase):
         results = Retriever(fragments, tokenizer=RAW).search("полив", k=3)
         self.assertEqual([r["doc_id"] for r in results], ["D01", "D02"])
         self.assertEqual(results[0]["section"], "Лучший")
+
+    def test_up_to_three_fragments_per_document(self):
+        """Best fragments come first, ties keep file order, others are dropped."""
+        fragments = [
+            make_fragment("D01", "полив летом", "Второй"),
+            make_fragment("D01", "свет", "Без совпадений"),
+            make_fragment("D01", "полив полив", "Лучший"),
+            make_fragment("D01", "полив зимой", "Третий"),
+            make_fragment("D01", "полив осенью", "Четвёртый"),
+            make_fragment("D02", "полив весной", "Один"),
+        ]
+        first, second = Retriever(fragments, tokenizer=RAW).search("полив")
+        self.assertEqual(
+            [part["section"] for part in first["fragments"]],
+            ["Лучший", "Второй", "Третий"],
+        )
+        self.assertEqual(
+            first["fragments"][0],
+            {
+                "section": first["section"],
+                "text": first["fragment"],
+                "score": first["score"],
+            },
+        )
+        self.assertEqual([p["section"] for p in second["fragments"]], ["Один"])
 
     def test_empty_results(self):
         """No matching words or no tokens at all give an empty list."""
