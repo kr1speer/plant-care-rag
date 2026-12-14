@@ -3,7 +3,6 @@
 import importlib.util
 import io
 import json
-import re
 import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
@@ -14,11 +13,15 @@ from django.conf import settings
 from django.test import SimpleTestCase
 
 from app.rag.corpus import load_registry
-from app.rag.evaluation import compute_metrics, recall_at_k, reciprocal_rank
+from app.rag.evaluation import (
+    compute_metrics,
+    count_quotes,
+    recall_at_k,
+    reciprocal_rank,
+)
 
 ROOT = Path(settings.BASE_DIR)
 QUESTIONS = ROOT / "benchmark" / "questions.jsonl"
-EVIDENCE = ROOT / "benchmark" / "evidence.md"
 REFUSAL = "В документах нет этой информации"
 
 
@@ -101,14 +104,10 @@ class QuestionFileTests(SimpleTestCase):
     def test_evidence_quotes_are_verbatim(self):
         """Every relevant document has a quote that occurs in its text."""
         files = {e["id"]: e["file"] for e in load_registry()}
-        quotes: dict[str, dict[str, list[str]]] = {}
-        current = None
-        for line in EVIDENCE.read_text(encoding="utf-8").splitlines():
-            if heading := re.fullmatch(r"## (Q\d\d)", line.strip()):
-                current = heading.group(1)
-                quotes[current] = {}
-            elif (item := re.fullmatch(r"- (D\d\d): «(.+)»", line.strip())) and current:
-                quotes[current].setdefault(item.group(1), []).append(item.group(2))
+        quotes = load_run_module().load_evidence()
+        self.assertEqual(
+            sum(len(q) for docs in quotes.values() for q in docs.values()), 47
+        )
         for q in read_questions():
             if q["type"] != "regular":
                 continue
@@ -133,6 +132,29 @@ class MetricTests(SimpleTestCase):
         self.assertEqual(recall_at_k([], relevant, 3), 0)
         with self.assertRaises(ValueError):
             recall_at_k(["D01"], [], 3)
+
+    def test_count_quotes(self):
+        """A quote counts only in a fragment of its own document."""
+        quotes = {"D01": ["полив редкий", "свет яркий"], "D02": ["тля"]}
+        hits = [
+            {"doc_id": "D01", "fragments": [{"text": "а"}, {"text": "полив редкий."}]},
+            {"doc_id": "D03", "fragments": [{"text": "свет яркий, тля"}]},
+        ]
+        self.assertEqual(count_quotes(hits, quotes), {"found": 1, "total": 3})
+        self.assertEqual(count_quotes([], {}), {"found": 0, "total": 0})
+
+    def test_quote_totals(self):
+        """Quotes are summed over regular questions; old records give None."""
+        records = [
+            {**record("regular", ["D01"], []), "quotes": {"found": 1, "total": 3}},
+            {**record("regular", ["D01"], []), "quotes": {"found": 2, "total": 4}},
+            record("trap", [], []),
+        ]
+        metrics = compute_metrics(records, k=3)
+        self.assertEqual((metrics["quotes_found"], metrics["quotes_total"]), (3, 7))
+        old = compute_metrics([record("regular", ["D01"], [])], k=3)
+        self.assertIsNone(old["quotes_found"])
+        self.assertIsNone(old["quotes_total"])
 
     def test_compute_metrics(self):
         """Regular questions give retrieval metrics, traps give CRR."""
@@ -210,6 +232,8 @@ class RunScriptTests(SimpleTestCase):
             self.assertIsNone(data["metrics"]["correct_rejection_rate"])
             self.assertIn("Recall@3", out)
             self.assertIn("MRR@3", out)
+            self.assertEqual(data["metrics"]["quotes_total"], 47)
+            self.assertIn("Опорные цитаты", out)
 
             code, _, _ = self.call_main(
                 "--retrieval-only", "--results-dir", tmp, "--date", "2026-11-17"

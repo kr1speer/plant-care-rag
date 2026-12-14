@@ -10,6 +10,7 @@ Usage from the project root::
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -22,10 +23,11 @@ if str(ROOT) not in sys.path:
 
 from app.rag import retrieve  # noqa: E402
 from app.rag.bm25 import K1, B  # noqa: E402
-from app.rag.evaluation import compute_metrics  # noqa: E402
+from app.rag.evaluation import compute_metrics, count_quotes  # noqa: E402
 
 K = 3
 QUESTIONS = ROOT / "benchmark" / "questions.jsonl"
+EVIDENCE = ROOT / "benchmark" / "evidence.md"
 RESULTS_DIR = ROOT / "benchmark" / "results"
 SCORE_DIGITS = 4
 
@@ -43,6 +45,28 @@ def load_questions(path: Path = QUESTIONS) -> list[dict]:
     """
     lines = path.read_text(encoding="utf-8").splitlines()
     return [json.loads(line) for line in lines if line.strip()]
+
+
+def load_evidence(path: Path = EVIDENCE) -> dict[str, dict[str, list[str]]]:
+    """Read verbatim evidence quotes from the Markdown file.
+
+    Args:
+        path: Path to ``evidence.md`` with ``## Qxx`` headings and
+            ``- Dxx: «quote»`` lines.
+
+    Returns:
+        Quotes by question ID and document ID.
+    """
+    evidence: dict[str, dict[str, list[str]]] = {}
+    current = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if heading := re.fullmatch(r"## (Q\d\d)", line.strip()):
+            current = evidence.setdefault(heading.group(1), {})
+        elif (
+            item := re.fullmatch(r"- (D\d\d): «(.+)»", line.strip())
+        ) and current is not None:
+            current.setdefault(item.group(1), []).append(item.group(2))
+    return evidence
 
 
 def is_valid_answer(result: object) -> bool:
@@ -188,6 +212,7 @@ def run_benchmark(
         ValueError: If the answerer returns an incompatible result.
     """
     prefetched = prefetched or {}
+    evidence = load_evidence()
     recoverable = llm_errors() if answerer is not None else ()
     records = []
     for question in questions:
@@ -218,6 +243,7 @@ def run_benchmark(
                     }
                     for hit in hits
                 ],
+                "quotes": count_quotes(hits, evidence.get(question["id"], {})),
                 "answer": answer,
                 "sources": sources,
                 "refused": refused,
@@ -277,6 +303,11 @@ def print_summary(data: dict, path: Path) -> None:
         f"Recall@{k}: {format_metric(metrics[f'recall_at_{k}'])} ({regular} вопросов)"
     )
     print(f"MRR@{k}:    {format_metric(metrics[f'mrr_at_{k}'])}")
+    if metrics.get("quotes_total"):
+        print(
+            f"Опорные цитаты в выдаче: {metrics['quotes_found']} "
+            f"из {metrics['quotes_total']}"
+        )
     print(
         f"Accuracy:  {format_metric(metrics['accuracy'])} "
         f"(размечено {metrics['accuracy_labeled']} из {regular})"
