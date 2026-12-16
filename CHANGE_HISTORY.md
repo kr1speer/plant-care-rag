@@ -1,5 +1,12 @@
 # История изменений
 
+## 2026-12-16 — CI: повтор сборки образа (ветка `issue-20`)
+
+- В GitHub Actions задание `container-browser` упало на `docker compose build`: Docker Hub вернул `429 Too Many Requests` при загрузке `python:3.13-slim`. Это лимит Docker Hub на общий IP раннеров, код не виноват.
+- До изменения обновлён quality.md. В `.github/workflows/ci.yaml` сборка образа повторяется до трёх раз с паузой 30 с. Dockerfile и локальный запуск не менялись.
+- Проверено локально: YAML разбирается, Prettier и `git diff --check` успешно. actionlint в окружении нет.
+- Не выполнено: сборка образа локально (Docker не запущен); новый запуск GitHub Actions ожидается после push.
+
 ## 2026-12-16 — КТ №2: промпт, `temperature = 0` и прогон B (ветка `issue-20`)
 
 - До кода обновлены rag.md §8 (четыре правила ответа), architecture.md, README и tasks.md.

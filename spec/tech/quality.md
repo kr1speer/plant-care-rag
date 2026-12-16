@@ -26,7 +26,7 @@ Node 24: ESLint flat config (браузер и Node), Prettier, Playwright Test 
 
 Playwright Test заменяет монолитный browser.cjs: отдельные тесты, новый browser context на сценарий, Chromium, общие timeout/baseURL и trace/screenshot при неуспехе. Сохраняются ответы/источники, нормализация, ошибки подбора, пустой ввод, повторная отправка, очистка источников, HTTP/сеть/некорректный JSON/контракт, восстановление, безопасный текст/ссылки, клавиатура и ширины 375/1280.
 
-GitHub Actions: pull_request в main, push в main, workflow_dispatch. Ubuntu; quality и Python-тесты, затем Docker build/Compose и Playwright против контейнера. Временный случайный ключ задания (не GitHub secret и не личный .env), DEBUG=true для UI. Установка по lock-файлам. permissions contents:read, timeout и concurrency для отмены устаревших запусков. Actions закрепляются полными SHA. Образ не публикуется.
+GitHub Actions: pull_request в main, push в main, workflow_dispatch. Ubuntu; quality и Python-тесты, затем Docker build/Compose и Playwright против контейнера. Сборка образа повторяется до трёх раз с паузой 30 с: Docker Hub временно отвечает 429 на общий IP раннеров, это не ошибка кода. Временный случайный ключ задания (не GitHub secret и не личный .env), DEBUG=true для UI. Установка по lock-файлам. permissions contents:read, timeout и concurrency для отмены устаревших запусков. Actions закрепляются полными SHA. Образ не публикуется.
 
 Готовность сервера проверяется HTTP с ограничением времени, не sleep. Отчёты coverage, логи контейнера, trace и скриншоты сохраняются как артефакты; cleanup контейнера выполняется всегда. Workflow считается подтверждённым на GitHub только после фактического remote run, а не после локальных проверок.
 
