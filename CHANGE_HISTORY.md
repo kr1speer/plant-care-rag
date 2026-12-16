@@ -1,5 +1,29 @@
 # История изменений
 
+## 2026-12-16 — CI: базовый образ из зеркала и повтор сборки (ветка `issue-20`)
+
+- В GitHub Actions задание `container-browser` три раза подряд (20:18–20:26) упало на `docker compose build`: Docker Hub вернул `429 Too Many Requests` при загрузке `python:3.13-slim`. Это лимит Docker Hub на общие IP раннеров, код не виноват. Запуск коммита `7d6f6f7` был отменён (cancelled) из-за одновременного повтора старого запуска: у них общая группа concurrency.
+- До изменения обновлены architecture.md и quality.md. В Dockerfile базовый образ теперь `mirror.gcr.io/library/python:3.13-slim` — зеркало Docker Hub от Google; дайджест `sha256:168d3a5d…` совпадает с `docker.io/library/python:3.13-slim`. В `ci.yaml` сборка повторяется до трёх раз с паузой 30 с.
+- Проверено локально (Docker 29.8.2): `docker compose config --quiet` успешно; `docker compose build --no-cache --pull` скачал базовый образ из `mirror.gcr.io`; в контейнере `manage.py check` без ошибок, 71 тест OK; `npm run test:browser` против контейнера с заглушкой LLM — 23 из 23. Контейнер и образ проверки удалены. YAML разбирается, Prettier и `git diff --check` успешно; actionlint в окружении нет.
+- GitHub Actions: PR #22 закрыт без слияния, создан PR #23 из той же ветки. Проверка коммита `37ba380` (запуск `49898572508`) прошла: quality, tests и container-browser успешны.
+
+## 2026-12-16 — КТ №2: промпт, `temperature = 0` и прогон B (ветка `issue-20`)
+
+- До кода обновлены rag.md §8 (четыре правила ответа), architecture.md, README и tasks.md.
+- `app/assistant/services.py`: промпт требует собирать сведения из всех документов, отвечать на часть вопроса вместо отказа, не додумывать и не переносить свойства между видами. `app/assistant/llm.py`: `temperature = 0`.
+- Тесты написаны до кода и сначала упали. Итог: `manage.py check` без ошибок, 71 тест OK, coverage `app/` 95,49%; Ruff, djLint, ESLint и Prettier успешно; `npm run test:browser` с заглушкой LLM — 23 из 23.
+- Полный прогон B: `benchmark/results/2026-12-16-2.json`, ошибок 0. Разметка: черновик Claude, совпал с независимой разметкой Ерофея, подтверждён Антоном — 7 `correct`, 3 `partial`, 0 `incorrect`; Accuracy 0,700 (A — 0,500), CRR 5/5. Порог +2 `correct` пройден ровно, промпт оставлен.
+- kt2.md: итоговые метрики после №19 и №20.
+- Не выполнено: Docker (демон не запущен; запуск не менялся), GitHub Actions, живой проход через UI.
+
+## 2026-12-16 — КТ №2: контекст LLM и прогон A (ветка `issue-20`)
+
+- До кода обновлены architecture.md, раздел о промпте в rag.md и tasks.md (V1–V5).
+- `app/assistant/services.py`: модели передаются 5 документов (`CONTEXT_DOCS`) и все их `fragments`; в источнике `fragment` — переданные фрагменты через пустую строку, `section` — их разделы. Формат API не изменился. 5 документов вместо 3 добавили 8 опорных цитат в контекст (28 → 36 из 47), порог +5 пройден.
+- Тест нового контекста написан до кода и сначала упал. Итог: `manage.py check` без ошибок, 69 тестов OK, coverage `app/` 95,01%, Ruff успешно; `npm run test:browser` с заглушкой LLM — 23 из 23.
+- Полный прогон A (`benchmark/run.py`, `gpt-4.1-mini`, промпт прежний): `benchmark/results/2026-12-16.json`, ошибок 0, CRR 5/5, Recall@3 0,583, MRR@3 0,950. Разметка: черновик Claude, подтверждён Антоном без изменений — 5 `correct`, 3 `partial`, 2 `incorrect`, Accuracy 0,500.
+- Не выполнено: новый промпт и прогон B, Docker, GitHub Actions.
+
 ## 2026-12-14 — КТ №2: улучшение поиска (ветка `issue-19`)
 
 - Антон: до кода обновлены rag.md (словарь корней, `fragments`, метрика цитат) и tasks.md (S1–S5 с порогами).
