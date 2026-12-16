@@ -238,6 +238,33 @@ class AskAPITests(SimpleTestCase):
         self.assertIn("недоступен", response.json()["error"])
 
     @patch("app.assistant.llm.build_opener")
+    def test_request_uses_zero_temperature(self, build_opener):
+        """Send the configured model, both messages and temperature 0."""
+        reply = {"answer": "", "refused": True, "sources": []}
+        response = build_opener.return_value.open.return_value.__enter__.return_value
+        response.read.return_value = json.dumps(
+            {"choices": [{"message": {"content": json.dumps(reply)}}]}
+        ).encode()
+        with self.settings(
+            LLM_API_KEY="test-token",
+            LLM_MODEL="test-model",
+            LLM_BASE_URL="http://localhost:9999/v1",
+        ):
+            self.assertEqual(self.post({"question": "Монстера"}).status_code, 200)
+        request = build_opener.return_value.open.call_args.args[0]
+        body = json.loads(request.data)
+        self.assertEqual((body["model"], body["temperature"]), ("test-model", 0))
+        self.assertEqual([m["role"] for m in body["messages"]], ["system", "user"])
+
+    def test_prompt_states_answer_rules(self):
+        """The system prompt asks for partial answers and forbids guessing."""
+        from app.assistant.services import SYSTEM_PROMPT
+
+        for phrase in ("часть вопроса", "всех", "не переноси", "не додумывай"):
+            with self.subTest(phrase):
+                self.assertIn(phrase, SYSTEM_PROMPT.lower())
+
+    @patch("app.assistant.llm.build_opener")
     def test_provider_errors(self, build_opener):
         """Map timeout and rejected credentials to sanitized API errors."""
         with self.settings(

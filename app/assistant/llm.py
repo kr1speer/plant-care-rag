@@ -74,7 +74,9 @@ def complete(messages: list[dict[str, str]]) -> object:
 
     request = Request(
         f"{base_url}/chat/completions",
-        data=json.dumps({"model": settings.LLM_MODEL, "messages": messages}).encode(),
+        data=json.dumps(
+            {"model": settings.LLM_MODEL, "messages": messages, "temperature": 0}
+        ).encode(),
         headers={
             "Authorization": f"Bearer {settings.LLM_API_KEY}",
             "Content-Type": "application/json",
