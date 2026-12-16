@@ -102,7 +102,7 @@ jobs:
       - run: npm ci
       - run: npx --no-install playwright install --with-deps chromium
       - run: docker compose config --quiet
-      - name: Build the image (retry Docker Hub rate limits)
+      - name: Build the image (retry registry rate limits)
         shell: bash
         run: |
           for attempt in 1 2 3; do

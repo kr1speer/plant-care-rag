@@ -34,7 +34,7 @@ CSRF сохраняется: открыть `/` или выполнить `GET /
 
 ## Запуск и проверка
 
-Оба способа из README открывают интерфейс на `http://localhost:8000/`. Это локальная разработка: DEBUG=true в примере .env, runserver, публикация Compose только на loopback. Развёртывание в интернете — отдельный этап.
+Оба способа из README открывают интерфейс на `http://localhost:8000/`. Это локальная разработка: DEBUG=true в примере .env, runserver, публикация Compose только на loopback. Развёртывание в интернете — отдельный этап. Базовый образ `python:3.13-slim` берётся из публичного зеркала Docker Hub `mirror.gcr.io` (тот же дайджест): Docker Hub ограничивает скачивания с общих IP раннеров GitHub и отвечает 429.
 
 Проверки: `uv run python manage.py check`, `uv run python manage.py test tests`; синтаксис JS; браузерные сценарии при uv и Compose; `docker compose config --quiet`, сборка и тесты контейнера; Git diff и проверка свежего checkout. Benchmark поиска: `uv run python benchmark/run.py --retrieval-only`; запускается при изменении поиска, корпуса или вопросов.
 
