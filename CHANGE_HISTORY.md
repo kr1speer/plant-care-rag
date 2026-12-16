@@ -5,7 +5,7 @@
 - В GitHub Actions задание `container-browser` три раза подряд (20:18–20:26) упало на `docker compose build`: Docker Hub вернул `429 Too Many Requests` при загрузке `python:3.13-slim`. Это лимит Docker Hub на общие IP раннеров, код не виноват. Запуск коммита `7d6f6f7` был отменён (cancelled) из-за одновременного повтора старого запуска: у них общая группа concurrency.
 - До изменения обновлены architecture.md и quality.md. В Dockerfile базовый образ теперь `mirror.gcr.io/library/python:3.13-slim` — зеркало Docker Hub от Google; дайджест `sha256:168d3a5d…` совпадает с `docker.io/library/python:3.13-slim`. В `ci.yaml` сборка повторяется до трёх раз с паузой 30 с.
 - Проверено локально (Docker 29.8.2): `docker compose config --quiet` успешно; `docker compose build --no-cache --pull` скачал базовый образ из `mirror.gcr.io`; в контейнере `manage.py check` без ошибок, 71 тест OK; `npm run test:browser` против контейнера с заглушкой LLM — 23 из 23. Контейнер и образ проверки удалены. YAML разбирается, Prettier и `git diff --check` успешно; actionlint в окружении нет.
-- Не выполнено: новый запуск GitHub Actions ожидается после push.
+- GitHub Actions: PR #22 закрыт без слияния, создан PR #23 из той же ветки. Проверка коммита `37ba380` (запуск `49898572508`) прошла: quality, tests и container-browser успешны.
 
 ## 2026-12-16 — КТ №2: промпт, `temperature = 0` и прогон B (ветка `issue-20`)
 
