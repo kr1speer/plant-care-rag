@@ -5,7 +5,7 @@
 - До кода обновлены architecture.md, раздел о промпте в rag.md и tasks.md (V1–V5).
 - `app/assistant/services.py`: модели передаются 5 документов (`CONTEXT_DOCS`) и все их `fragments`; в источнике `fragment` — переданные фрагменты через пустую строку, `section` — их разделы. Формат API не изменился. 5 документов вместо 3 добавили 8 опорных цитат в контекст (28 → 36 из 47), порог +5 пройден.
 - Тест нового контекста написан до кода и сначала упал. Итог: `manage.py check` без ошибок, 69 тестов OK, coverage `app/` 95,01%, Ruff успешно; `npm run test:browser` с заглушкой LLM — 23 из 23.
-- Полный прогон A (`benchmark/run.py`, `gpt-4.1-mini`, промпт прежний): `benchmark/results/2026-12-16.json`, ошибок 0, CRR 5/5, Recall@3 0,583, MRR@3 0,950. Черновая разметка Claude: 5 `correct`, 3 `partial`, 2 `incorrect`, Accuracy 0,500 (при строгом прочтении спорных — 0,200); ждёт подтверждения Антона.
+- Полный прогон A (`benchmark/run.py`, `gpt-4.1-mini`, промпт прежний): `benchmark/results/2026-12-16.json`, ошибок 0, CRR 5/5, Recall@3 0,583, MRR@3 0,950. Разметка: черновик Claude, подтверждён Антоном без изменений — 5 `correct`, 3 `partial`, 2 `incorrect`, Accuracy 0,500.
 - Не выполнено: новый промпт и прогон B, Docker, GitHub Actions.
 
 ## 2026-12-14 — КТ №2: улучшение поиска (ветка `issue-19`)
